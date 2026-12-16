@@ -6,7 +6,8 @@
   "scripts": {
     "test": "vitest run",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "demo": "tsc --noEmit && vite build --mode demo && vite preview --mode demo --host 127.0.0.1 --port 4173 --strictPort"
   },
   "dependencies": {
     "idb-keyval": "^6.3.0",

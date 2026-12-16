@@ -48,6 +48,20 @@ export const breathing = {
     counts: [1, 1, 1, 2],
   },
 }
+/**
+ * Trimmed names for display. `name` falls back to 'your partner'. A blank partner or doula
+ * name is '', so each screen picks its own fallback.
+ */
+export function displayNames(
+  settings: Pick<Settings, 'firstName'> &
+    Partial<Pick<Settings, 'partnerName' | 'doulaName'>>,
+) {
+  return {
+    name: settings.firstName.trim() || 'your partner',
+    partner: settings.partnerName?.trim() ?? '',
+    doula: settings.doulaName?.trim() ?? '',
+  }
+}
 export function guidance(phase: Phase, name: string) {
   if (phase === 'close')
     return {
@@ -86,13 +100,14 @@ export function callScript(
   events: LaborEvent[],
   clock: Clock,
 ) {
-  const { firstName, partnerName, doulaName } = settings
+  const { firstName } = settings
+  const { partner, doula } = displayNames(settings)
   const days = gestationalDays(settings.dueDate, clock.now())
   const lines = [
-    (target === 'doula' ? 'Hi ' + doulaName : 'Hi') +
-      ', this is ' +
-      partnerName +
-      ', calling about ' +
+    (target === 'doula' && doula ? 'Hi ' + doula : 'Hi') +
+      (partner
+        ? ', this is ' + partner + ', calling about '
+        : ", I'm calling about ") +
       firstName +
       '.',
     days === null

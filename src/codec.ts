@@ -8,16 +8,32 @@ import {
 } from './model'
 export interface Snapshot {
   at: number
-  settings: Pick<Settings, 'firstName' | 'rule' | 'dueDate' | 'chartMinutes'>
+  settings: Pick<Settings, 'firstName' | 'rule' | 'dueDate' | 'chartMinutes'> & {
+    /** Lets viewers say whose phone sent the log. Omitted when blank. */
+    partnerName?: string
+  }
   contractions: Contraction[]
   events: LaborEvent[]
 }
+export function toBase64url(bytes: Uint8Array): string {
+  let raw = ''
+  for (const b of bytes) raw += String.fromCharCode(b)
+  return btoa(raw).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
+}
+export function fromBase64url(text: string): Uint8Array<ArrayBuffer> {
+  if (!/^[A-Za-z0-9_-]*$/.test(text) || text.length % 4 === 1)
+    throw Error('Invalid base64url')
+  const raw = atob(text.replaceAll('-', '+').replaceAll('_', '/'))
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0))
+}
 export function snapshot(state: AppState, clock: Clock): Snapshot {
   const { firstName, dueDate, rule } = state.settings
+  const partnerName = state.settings.partnerName.trim()
   return {
     at: clock.now(),
     settings: {
       firstName,
+      ...(partnerName ? { partnerName } : {}),
       chartMinutes: state.settings.chartMinutes,
       dueDate,
       rule: {
@@ -66,10 +82,7 @@ export async function encode(data: Snapshot) {
   const stream = new Blob([Uint8Array.from(bytes)])
     .stream()
     .pipeThrough(new CompressionStream('deflate-raw'))
-  const compressed = new Uint8Array(await new Response(stream).arrayBuffer())
-  let raw = ''
-  for (const b of compressed) raw += String.fromCharCode(b)
-  return btoa(raw).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
+  return toBase64url(new Uint8Array(await new Response(stream).arrayBuffer()))
 }
 function invalid(): never {
   throw Error('Invalid Toco snapshot')
@@ -83,6 +96,8 @@ export function validate(data: Snapshot): Snapshot {
     (settings.chartMinutes !== undefined &&
       ![4, 5, 6].includes(settings.chartMinutes)) ||
     typeof settings.firstName !== 'string' ||
+    (settings.partnerName !== undefined &&
+      typeof settings.partnerName !== 'string') ||
     typeof settings.dueDate !== 'string' ||
     !Array.isArray(events) ||
     !Array.isArray(contractions)
@@ -114,8 +129,7 @@ export function validate(data: Snapshot): Snapshot {
   return data
 }
 export async function decode(fragment: string): Promise<Snapshot> {
-  const binary = atob(fragment.replaceAll('-', '+').replaceAll('_', '/'))
-  const reader = new Blob([Uint8Array.from(binary, (b) => b.charCodeAt(0))])
+  const reader = new Blob([fromBase64url(fragment)])
     .stream()
     .pipeThrough(new DecompressionStream('deflate-raw'))
     .getReader()

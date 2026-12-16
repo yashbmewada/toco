@@ -1,4 +1,4 @@
-import { eventTypes, initialState, type AppState, type Contraction, type LaborEvent, type Settings } from './model'
+import { cleanSettings, eventTypes, initialState, type AppState, type Contraction, type LaborEvent, type Settings } from './model'
 
 const columns = ['record', 'id', 'start', 'end', 'edited', 'rating', 'confirmedLong', 'type', 'at', 'detail', 'waterColor', 'waterSmell', 'value'] as const
 type Fields = Partial<Record<typeof columns[number], string | number | boolean | null>>
@@ -15,7 +15,7 @@ function row(fields: Fields) {
 export function exportCsv(state: AppState): string {
   return [
     columns.join(','),
-    row({ record: 'settings', value: JSON.stringify(state.settings) }),
+    row({ record: 'settings', value: JSON.stringify(cleanSettings(state.settings)) }),
     row({ record: 'persistence', value: state.persistence }),
     ...state.contractions.map(item => row({ record: 'contraction', ...item })),
     ...state.events.map(item => row({ record: 'event', ...item }))
@@ -74,7 +74,8 @@ function settings(value: string): Settings {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(parsed.dueDate) || !Number.isFinite(date.valueOf())
       || date.toISOString().slice(0, 10) !== parsed.dueDate) invalid()
   }
-  return parsed
+  // Older backups also held settings for the retired sharing method. Unknown keys are dropped.
+  return cleanSettings(parsed)
 }
 
 export function importCsv(text: string): AppState {

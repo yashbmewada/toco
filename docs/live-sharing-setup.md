@@ -1,15 +1,15 @@
-# Let your doula follow Toco
+# Family sharing
 
-Your phone saves each entry → your private Google Sheet receives the log → your doula's read-only page checks every 5 seconds.
+Sharing needs no setup. On the family phone, open Share, tap "Let Maya follow" (or "Share a follow link" without a doula), agree once, and send the link. Share now shows the private follow link with Copy link, a preview and a QR code. Choose More options → Stop sharing to end live updates.
 
-Use the installed app on your iPhone and a computer signed in to your own Google account. Practice with fictional details first.
+How it works:
 
-1. In Toco, choose **Settings → Set up live sharing**. You can also do this during setup. Keep this screen open. The phone generates a read key and a write key.
-2. On the computer, create a new private Google Sheet. Choose **Extensions → Apps Script**. Replace the starter code with the contents of [Code.gs](../apps-script/Code.gs). Save. Select the function named **setup** and click **Run**. Review and authorize access to your spreadsheet. A tab called Toco should appear.
-3. Open **Project Settings → Script Properties**. Add READ_KEY and WRITE_KEY exactly as shown on the phone, one property for each. Save. Keep the write key private. Anyone with the read link can see the first name, due date, rule, timing, ratings, events and notes.
-4. Choose **Deploy → New deployment → Web app**. Execute as yourself. Choose **Anyone** for access. Deploy and copy the URL ending in /exec. The script checks the keys on each request. The Sheet itself stays private.
-5. Paste that URL into Toco, then save settings or finish setup. Saving sends the existing log. Check for **All changes sent** in Settings. Toco uses the doula key to read the log back and compares the timestamp, settings, contractions and events before confirming delivery. If sending fails, check the URL, property names, keys and deployment access. Reconnecting or reopening retries pending changes.
-6. Choose **Share → Share live link**. Send the link privately to your doula. Check it on another phone. Start and stop a practice contraction. The new row should appear after the next refresh. A timestamp replaces the live label if a refresh fails.
-7. To stop sending, choose **Settings → Disconnect on save → Save settings**. To revoke access too, archive the deployment under **Deploy → Manage deployments**. Existing snapshots and downloaded copies remain readable. CSV backups contain the keys. Keep them private and reconnect manually after import.
+1. Tapping Share creates a room on the phone: a random room id, a write token and a room key.
+2. On each change, at most once per second, the phone locks the log with the room key (AES-256-GCM) and uploads it to the relay with the write token.
+3. The follow link carries the room id and key after the `#`, so the key never reaches the relay. It also carries a snapshot for when the relay is unreachable.
+4. The follow page receives each update over a WebSocket, or, when the socket is down, checks every 30 seconds (every 2 minutes once nothing has changed for 10 minutes) while the page is open.
+5. Logging "Left for hospital", "Arrived at hospital" or "Baby born" sends a last update and ends sharing. "Stop sharing" deletes the room from the relay.
 
-If you skip setup, Share creates a snapshot frozen at the time you opened Share. Send another snapshot to show later entries.
+The relay sees the room id, a hash of the write token, the locked log and its size, and the time and IP address of each request. It cannot read names, times or notes, and it never sees phone numbers, which stay on the phone. It deletes a room 7 days after the last update.
+
+Builds without `VITE_RELAY_URL` offer snapshot links only. The relay itself is described in `worker/README.md` and the design in `docs/superpowers/specs/2026-12-15-family-sharing-design.md`.

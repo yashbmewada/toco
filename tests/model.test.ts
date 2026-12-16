@@ -16,7 +16,7 @@ it('round-trips settings, events, contractions and persistence with CSV punctuat
     firstName: 'Anika', partnerName: 'Dev', dueDate: '2027-02-22', travel: '30plus',
     rule: { interval: 5, duration: 1.5, sustain: 50 }, ldNumber: '5550100',
     doulaName: 'Maya', doulaNumber: '5550199', emergencyNumber: '112',
-    scriptUrl: 'https://example.org/', readKey: 'read', writeKey: 'write', pacer: false, setupComplete: true
+    chartMinutes: 5, pacer: false, setupComplete: true
   })
   state.persistence = 'denied'
   state.contractions.push({ id: '1', start: 12345, end: 54321, edited: true, rating: 'very strong' },

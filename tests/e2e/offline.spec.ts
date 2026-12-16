@@ -22,7 +22,8 @@ async function startFamily(page: import('@playwright/test').Page, url: string) {
     ["Doula's number", '4155550187'],
   ])
     await page.getByLabel(label, { exact: true }).fill(value)
-  await page.getByRole('button', { name: 'Next' }).click()
+  await expect(page.getByText('Step 3 of 3')).toBeVisible()
+  await expect(page.getByText('Live sharing')).toHaveCount(0)
   await page.getByRole('button', { name: 'Finish setup' }).click()
   await expect(page.getByRole('button', {name:'Start contraction'})).toBeVisible()
   await page.evaluate(async () => {

@@ -50,3 +50,18 @@ Follow your provider's instructions. Call labor and delivery if you're worried, 
 ## On-screen pacing
 
 The timer pairs each spoken line with the breathing instructions above. Each count lasts one second. Slow breathing uses 4 in and 6 out. Light breathing uses 1 in and 1 out. Patterned breathing uses 1 in, then hee for 1, hee for 1, hoo for 2. The partner can turn the moving cue off in Settings.
+
+## Following the log
+
+Dev sends Maya a link from Share after tapping "Let Maya follow". It opens in any browser, with nothing to install. The link carries the key that unlocks the log, so anyone with it can read Anika's name, due date, contractions and notes. Updates arrive within seconds.
+
+The line at the top of the page says how fresh the log is:
+
+- "Live. Updated 12 s ago." The page is receiving updates.
+- "Last heard from Dev's phone 7 min ago. The log may be behind." No update for 7 minutes or more. Dev's phone may have no signal or Toco may be closed. After 10 minutes the headline starts with "As of 3:41 am:".
+- "You're offline. Showing the log as of 3:41 am." Maya's phone has no connection.
+- "Sent by Dev at 3:41 am. Ask for a new one to see later contractions." A snapshot link, which never updates.
+- "Left for the hospital at 4:10 am." Dev logged leaving, arriving or the birth, and sharing ended.
+- "Dev stopped sharing this log. Showing it as of 3:41 am." Dev tapped Stop sharing.
+
+When a warning is showing on Dev's phone, the call to labor and delivery comes first. If a warning came from an event logged by mistake, Dev can tap "Logged by mistake? Edit or delete" to fix it.

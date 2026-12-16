@@ -1,0 +1,177 @@
+<style>
+.arch{--ink:#1D2A23;--sage:#CFDCC6;--bg:#F1F3EE;--plum:#4A2A53;--mari:#F4C25B;--mut:#55625B;font-family:system-ui,-apple-system,sans-serif;color:var(--ink)}
+.arch svg text{font-family:system-ui,-apple-system,sans-serif}
+.arch .wrap{background:var(--bg);border-radius:18px;padding:14px;overflow-x:auto}
+.arch table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}
+.arch td,.arch th{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid #d9ded6}
+.arch th{font-weight:600;color:var(--mut);font-size:13px}
+.arch code{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;background:#fff;border:1px solid #dfe4dc;border-radius:6px;padding:2px 5px;word-break:break-all}
+.arch ol{padding-left:20px;line-height:1.6;font-size:15px}
+.arch ol li{margin-bottom:6px}
+.arch .t{color:var(--mut);font-variant-numeric:tabular-nums;font-size:13px;margin-right:6px}
+.arch pre{background:#fff;border:1px solid #dfe4dc;border-radius:10px;padding:12px;font-size:12.5px;line-height:1.5;white-space:pre-wrap;margin:6px 0 0}
+.arch .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:900px){.arch .two{grid-template-columns:1fr}}
+</style>
+<div class="arch">
+<h2>How Toco works</h2>
+<p class="subtitle">Four places hold anything: your iPhone (the real copy), GitHub Pages (the app's files, no data), the Cloudflare relay (a locked copy of the log, only while sharing is on) and the doula's phone (the log as she last saw it). Numbers on the arrows match the walkthrough below.</p>
+
+<div class="wrap">
+<svg viewBox="0 0 1120 610" width="100%" role="img" aria-label="Architecture diagram">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1D2A23"/></marker>
+    <marker id="ahp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#4A2A53"/></marker>
+  </defs>
+
+  <!-- iPhone -->
+  <rect x="20" y="20" width="400" height="560" rx="34" fill="#fff" stroke="#1D2A23" stroke-width="2"/>
+  <text x="44" y="58" font-size="18" font-weight="700">Your iPhone</text>
+  <text x="44" y="78" font-size="13" fill="#55625B">Toco installed on the Home Screen, works offline</text>
+  <g font-size="14">
+    <rect x="44" y="96" width="352" height="64" rx="14" fill="#CFDCC6"/>
+    <text x="60" y="122" font-weight="600">Screens</text>
+    <text x="60" y="142" font-size="12.5" fill="#1D2A23">setup, main, history, partner tips, share</text>
+
+    <rect x="44" y="172" width="170" height="86" rx="14" fill="#F1F3EE" stroke="#CFDCC6"/>
+    <text x="60" y="198" font-weight="600">Timer</text>
+    <text x="60" y="218" font-size="12.5">start, stop, undo;</text>
+    <text x="60" y="235" font-size="12.5">saves clock times</text>
+
+    <rect x="226" y="172" width="170" height="86" rx="14" fill="#F1F3EE" stroke="#CFDCC6"/>
+    <text x="242" y="198" font-weight="600">Rules</text>
+    <text x="242" y="218" font-size="12.5">4-1-1, regularity,</text>
+    <text x="242" y="235" font-size="12.5">phase, warnings</text>
+
+    <rect x="44" y="270" width="352" height="78" rx="14" fill="#4A2A53"/>
+    <text x="60" y="298" font-weight="600" fill="#fff">Storage (the real copy)</text>
+    <text x="60" y="318" font-size="12.5" fill="#fff">phone database + backup of the open contraction</text>
+    <text x="60" y="335" font-size="12.5" fill="#fff">room id, write token, room key; CSV any time</text>
+
+    <rect x="44" y="436" width="170" height="80" rx="14" fill="#F1F3EE" stroke="#CFDCC6"/>
+    <text x="60" y="462" font-weight="600">Outbox</text>
+    <text x="60" y="482" font-size="12.5">locks the log with</text>
+    <text x="60" y="499" font-size="12.5">the room key, sends it</text>
+
+    <rect x="226" y="436" width="170" height="80" rx="14" fill="#F1F3EE" stroke="#CFDCC6"/>
+    <text x="242" y="462" font-weight="600">Share</text>
+    <text x="242" y="482" font-size="12.5">follow link, report</text>
+    <text x="242" y="499" font-size="12.5">image, QR code</text>
+
+    <rect x="44" y="360" width="352" height="64" rx="14" fill="#F1F3EE" stroke="#CFDCC6"/>
+    <text x="60" y="386" font-weight="600">Offline copy of the app</text>
+    <text x="60" y="406" font-size="12.5">updates only when you tap, never mid-contraction</text>
+  </g>
+  <text x="44" y="566" font-size="12.5" fill="#55625B">Calls go straight from the phone.</text>
+
+  <!-- GitHub Pages -->
+  <rect x="540" y="20" width="300" height="110" rx="18" fill="#fff" stroke="#1D2A23" stroke-width="2"/>
+  <text x="560" y="54" font-size="17" font-weight="700">GitHub Pages</text>
+  <text x="560" y="76" font-size="13" fill="#55625B">yashbmewada.github.io/toco/</text>
+  <text x="560" y="96" font-size="13" fill="#55625B">the app's files only, free, no data</text>
+  <text x="560" y="116" font-size="13" fill="#55625B">built from the public repo by GitHub Actions</text>
+
+  <!-- Cloudflare relay -->
+  <rect x="540" y="372" width="300" height="180" rx="18" fill="#fff" stroke="#1D2A23" stroke-width="2"/>
+  <text x="560" y="406" font-size="17" font-weight="700">Cloudflare relay</text>
+  <text x="560" y="428" font-size="13" fill="#55625B">toco-relay Worker, free plan, can't bill</text>
+  <text x="560" y="448" font-size="13" fill="#55625B">one Durable Object per room keeps the</text>
+  <text x="560" y="466" font-size="13" fill="#55625B">latest locked log; it has no key to read it</text>
+  <text x="560" y="486" font-size="13" fill="#55625B">pushes each update to open pages</text>
+  <text x="560" y="504" font-size="13" fill="#55625B">deletes the room 7 days after the last one</text>
+  <text x="560" y="532" font-size="13" fill="#4A2A53" font-weight="600">only while sharing is on</text>
+
+  <!-- Doula -->
+  <rect x="900" y="170" width="200" height="270" rx="30" fill="#fff" stroke="#1D2A23" stroke-width="2"/>
+  <text x="920" y="206" font-size="17" font-weight="700">Doula's phone</text>
+  <text x="920" y="228" font-size="13" fill="#55625B">any browser, no install</text>
+  <rect x="920" y="244" width="160" height="172" rx="14" fill="#CFDCC6"/>
+  <text x="934" y="270" font-size="13" font-weight="600">view.html</text>
+  <text x="934" y="292" font-size="12.5">Live. Updated 12 s ago.</text>
+  <text x="934" y="312" font-size="12.5">status sentence</text>
+  <text x="934" y="332" font-size="12.5">night bar, last hour</text>
+  <text x="934" y="352" font-size="12.5">trends and table</text>
+  <text x="934" y="380" font-size="12" fill="#4A2A53">read only; unlocks with</text>
+  <text x="934" y="396" font-size="12" fill="#4A2A53">the key in the link</text>
+
+  <!-- arrows -->
+  <g stroke="#1D2A23" stroke-width="2" fill="none">
+    <path d="M540 75 C480 75 470 120 420 130" marker-end="url(#ah)"/>
+    <path d="M840 75 C920 80 980 120 1000 168" marker-end="url(#ah)"/>
+    <path d="M130 516 C150 552 440 566 538 520" marker-end="url(#ah)"/>
+    <path d="M842 470 C930 470 990 470 1000 442" marker-end="url(#ah)"/>
+  </g>
+  <path d="M396 440 C470 330 700 300 898 300" stroke="#4A2A53" stroke-width="2.2" stroke-dasharray="7 6" fill="none" marker-end="url(#ahp)"/>
+
+  <g font-size="13" font-weight="600">
+    <circle cx="478" cy="88" r="13" fill="#F4C25B"/><text x="473" y="93">1</text>
+    <circle cx="930" cy="110" r="13" fill="#F4C25B"/><text x="925" y="115">5</text>
+    <circle cx="470" cy="548" r="13" fill="#F4C25B"/><text x="465" y="553">3</text>
+    <circle cx="940" cy="472" r="13" fill="#F4C25B"/><text x="935" y="477">6</text>
+    <circle cx="640" cy="318" r="13" fill="#F4C25B"/><text x="635" y="323">4</text>
+  </g>
+  <g font-size="12.5" fill="#55625B">
+    <text x="452" y="140">install, updates</text>
+    <text x="860" y="146">loads the page</text>
+    <text x="560" y="576">PUT the locked log, at most once per second,</text>
+    <text x="560" y="594">and a check-in every 5 min</text>
+    <text x="860" y="500">pushes each update over</text>
+    <text x="860" y="516">a WebSocket; if it drops,</text>
+    <text x="860" y="532">GET every 30 s</text>
+    <text x="560" y="276" fill="#4A2A53">link sent by WhatsApp, Messages or QR</text>
+    <text x="560" y="292" fill="#4A2A53">(carries the room key and the log so far)</text>
+  </g>
+</svg>
+</div>
+
+<h3 style="margin-top:22px">One contraction, from tap to the doula's screen</h3>
+<ol>
+  <li><span class="t">Once, in December</span>Open <code>https://yashbmewada.github.io/toco/</code> in Safari, Share, Add to Home Screen. Setup has 3 steps: welcome; her name, due date, travel time and when to call; your name, the labor and delivery number, and the doula's name and number if you have one. There is no sharing step. From now on the app opens from the icon, with or without signal.</li>
+  <li><span class="t">3:41:07 am</span>You tap Start. The phone saves <code>start = 3:41:07 am</code> to its database before the screen changes. Lock the phone, close the app, lose signal: the time is already saved.</li>
+  <li><span class="t">3:42:09 am</span>You tap Stop. The phone saves the end time, the rules re-check the last hour, and the screen updates: "Active labor pattern. Meets 4-1-1." The outbox locks the whole log with the room key and sends it to the relay as soon as there's signal, at most once per second (arrow 3). While Toco is open it also checks in every 5 min.</li>
+  <li><span class="t">Earlier that night</span>You tapped Share, then "Let Maya follow", agreed once, and sent the link to the doula on WhatsApp (arrow 4). That tap made a room on the phone: a random room id, a write token that never leaves the phone, and a room key. The link holds the room id, the key and the log up to that moment.</li>
+  <li><span class="t">Any time</span>She taps the link. Her browser loads the page from GitHub Pages (arrow 5) and shows the log packed in the link at once.</li>
+  <li><span class="t">3:42:10 am</span>Her page holds a WebSocket open to the relay, which pushes your update to her within seconds (arrow 6). Her page unlocks it with the key from the link and redraws: "Live. Updated 12 s ago." If the socket drops, her page asks every 30 s, or every 2 min once nothing has changed for 10 min. After 7 min with no update it says "Last heard from Dev's phone 7 min ago. The log may be behind." instead of going blank.</li>
+  <li><span class="t">6:05 am</span>You log "Left for hospital". The phone sends one last update and sharing ends. Her page says "Left for the hospital at 6:05 am." The relay deletes the room 7 days after the last update, or at once if you tap Stop sharing.</li>
+</ol>
+
+<h3 style="margin-top:22px">Example links</h3>
+<table>
+  <tr><th style="width:24%">What</th><th>Example</th><th style="width:28%">Notes</th></tr>
+  <tr><td>The app</td><td><code>https://yashbmewada.github.io/toco/</code></td><td>Open once in Safari and add to the Home Screen.</td></tr>
+  <tr><td>Doula's follow link</td><td><code>https://yashbmewada.github.io/toco/view.html#r=Ab3x….Kq7v…&amp;d=eJzT0yMAA...</code></td><td><code>r</code> is the room id, a dot, then the room key. <code>d</code> is the log so far, shown when the relay can't be reached. Everything after <code>#</code> stays in her browser; GitHub and Cloudflare never see it.</td></tr>
+  <tr><td>Snapshot link</td><td><code>https://yashbmewada.github.io/toco/view.html#d=eJzT0yMAA...</code></td><td>Same page, log up to when you sent it, never updates. Under "No signal? Send a snapshot". About 1,200 characters for a whole night.</td></tr>
+  <tr><td>The relay</td><td><code>https://toco-relay.example.workers.dev/rooms/Ab3x…</code></td><td>Built into the app with <code>VITE_RELAY_URL</code>. A build without it offers snapshot links only.</td></tr>
+  <tr><td>Calls</td><td><code>tel:+12065550123</code></td><td>The call buttons open the phone app after showing the script of what to say.</td></tr>
+</table>
+
+<div class="two" style="margin-top:18px">
+<div><h3>What the phone sends (arrow 3)</h3>
+<pre>PUT https://toco-relay.example.workers.dev/rooms/Ab3x…
+Authorization: Bearer Wt9k…
+Content-Type: application/json
+
+{"seq":42, "box":"q1Zr…"}</pre>
+<p class="subtitle" style="margin-top:6px"><code>box</code> is the whole log locked with AES-256-GCM. The relay stores it and pushes it to open pages, but has no key to read it. <code>seq</code> goes up with each change, so the relay refuses an older copy. The write token stays on the phone; the relay keeps only its SHA-256.</p>
+<pre>Unlocked on the doula's phone:
+{"v":1, "seq":42, "sent":…, "status":"live", "d":"eJzT0yMAA..."}</pre>
+<p class="subtitle" style="margin-top:6px">The last update after "Left for hospital", "Arrived" or "Baby born" has <code>"status":"hospital"</code>.</p></div>
+<div><h3>Report text (Send a picture of tonight)</h3>
+<pre>Contraction report, 4:42 am
+🟥 Call labor and delivery now
+🟥 Waters broke, clear fluid at 3:05 am
+🟨 Meets your 4-1-1 rule since 4:37 am
+(4-1-1: 4 minutes apart or less, about 1 minute long, for 60 minutes)
+
+Last hour: 15 contractions
+Gap median: 3½ min (3 to 4)
+Length median: 60 s (50 to 70)
+Steadiness: Steady (Spread 8%)
+
+Night: 52 contractions since 9:40 pm.
+No taps from 12:35 am to 2:05 am.
+Times are from taps.
+See the log: https://yashbmewada.github.io/toco/view.html#r=Ab3x…</pre>
+<p class="subtitle" style="margin-top:6px">Sent with the chart image. If WhatsApp drops one of the two, the other still has everything.</p></div>
+</div>
+</div>

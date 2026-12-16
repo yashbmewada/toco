@@ -1,16 +1,23 @@
 import { render } from 'preact'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import {
+  isHospitalEvent,
   systemClock,
   type AppState,
   type LaborEvent,
   type Contraction,
 } from './model'
-import { createStore } from './store'
+import { createStore, retireShare } from './store'
 import { createTimer } from './timer'
 import { pace } from './pacer'
 import { evaluate, phaseName, type Phase } from './rules'
-import { breathing, callScript, guidance, eventLabels } from './guidance'
+import {
+  breathing,
+  callScript,
+  displayNames,
+  guidance,
+  eventLabels,
+} from './guidance'
 import { Preferences, standalone } from './ui/Settings'
 import {
   EditTime,
@@ -21,7 +28,7 @@ import {
   time,
 } from './ui/History'
 import { maintainWakeLock, watchUpdates } from './device'
-import { startSync } from './sync'
+import { startSync, type SyncStatus } from './share/send'
 import { Share } from './ui/Share'
 import { Hour } from './ui/Charts'
 import { snapshot } from './codec'
@@ -91,20 +98,23 @@ function App() {
     [now, setNow] = useState(clock.now())
   const [selected, setSelected] = useState<Contraction>(),
     [event, setEvent] = useState<LaborEvent>()
-  const [editingForgotten, correct] = useState(false)
-  const jumpToSharing = useRef(false)
+  /** Where back, save and delete lead from the edit and event screens. */
+  const [returnTo, setReturnTo] = useState<Screen>('home')
+  // A one-time line for the home screen, cleared on the next screen change.
+  const [homeNotice, setHomeNotice] = useState('')
   useEffect(() => {
-    if (screen === 'settings' && jumpToSharing.current) {
-      jumpToSharing.current = false
-      const section = document.getElementById('live-sharing')
-      section?.focus()
-      section?.scrollIntoView({ block: 'start' })
-      return
-    }
     window.scrollTo(0, 0)
   }, [screen, state?.settings.setupComplete])
-  const [syncStatus, setSyncStatus] = useState('')
-  useEffect(() => startSync(store, setSyncStatus), [])
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>()
+  const [sentAt, setSentAt] = useState<number>()
+  useEffect(
+    () =>
+      startSync(store, (status) => {
+        setSyncStatus(status)
+        if (status === 'sent' || status === 'final') setSentAt(clock.now())
+      }),
+    [],
+  )
   const pending = useRef(false)
   const registration = useRef<ServiceWorkerRegistration | undefined>(undefined)
   const [updateReady, setUpdateReady] = useState(false),
@@ -132,13 +142,23 @@ function App() {
     const visible = () => {
       if (!document.hidden) refresh()
     }
+    // Sync also changes the log, for example when sharing ends at the hospital.
+    // The store sends the new state with the event, so no read is needed.
+    const changed = (e: Event) => {
+      const next = (e as CustomEvent<AppState | undefined>).detail
+      if (!next) return refresh()
+      setNow(clock.now())
+      setState(next)
+    }
     document.addEventListener('visibilitychange', visible)
     window.addEventListener('pageshow', refresh)
+    window.addEventListener('toco-change', changed)
     const tick = setInterval(() => setNow(clock.now()), 1000)
     return () => {
       clearInterval(tick)
       document.removeEventListener('visibilitychange', visible)
       window.removeEventListener('pageshow', refresh)
+      window.removeEventListener('toco-change', changed)
     }
   }, [refresh])
   const open = state?.contractions.find((c) => c.end === null)
@@ -191,8 +211,17 @@ function App() {
     const result = await action
     setState(result)
     setNow(clock.now())
-    go(next)
+    show(next)
     setError('')
+  }
+  function show(next: Screen) {
+    setHomeNotice('')
+    go(next)
+  }
+  const mutate = async (change: (state: AppState) => void) => {
+    const result = await store.mutate(change)
+    setState(result)
+    return result
   }
   async function tap(action: () => Promise<AppState>) {
     if (pending.current) return
@@ -206,10 +235,7 @@ function App() {
     }
   }
   const back = () => {
-    if (screen === 'edit' || (screen === 'event' && event))
-      go(editingForgotten ? 'home' : 'history')
-    else go('home')
-    correct(false)
+    show(screen === 'edit' || screen === 'event' ? returnTo : 'home')
     setError('')
   }
   if (!state || !verdict)
@@ -221,17 +247,23 @@ function App() {
       </>
     )
   const s = state.settings,
+    share = state.share,
     setup = !s.setupComplete && !open
-  const line = guidance(verdict.phase, s.firstName || 'your partner')
+  const names = displayNames(s)
+  const line = guidance(verdict.phase, names.name)
   const action = verdict.action
   const tel = (n: string) => 'tel:' + n.replace(/[^+0-9*#,;]/g, '')
   const hospitalButton = (
-    <button class="hospital" onClick={() => go('hospital')}>
+    <button class="hospital" onClick={() => show('hospital')}>
       Call labor and delivery
     </button>
   )
-  const doulaButton = (
-    <button onClick={() => go('doula')}>Call {s.doulaName}</button>
+  // The doula is optional. Without a number there is no one to call.
+  const hasDoula = Boolean(s.doulaNumber.trim())
+  const doulaButton = hasDoula && (
+    <button onClick={() => show('doula')}>
+      Call {names.doula || 'your doula'}
+    </button>
   )
   const callButtons = !s.setupComplete ? (
     <p>Contact numbers are unavailable. Use your phone to call directly.</p>
@@ -242,6 +274,8 @@ function App() {
     </div>
   )
   const urgent = action !== 'none'
+  // On call and go cards the hospital button leads the card, so the header drops its copy.
+  const hospitalFirst = s.setupComplete && (action === 'call' || action === 'go')
   const shortPattern = !urgent && verdict.phase === 'short'
   const label =
     action === 'emergency'
@@ -269,6 +303,7 @@ function App() {
         {s.setupComplete &&
           screen === 'home' &&
           action !== 'emergency' &&
+          !hospitalFirst &&
           hospitalButton}
       </header>
       {(setup || screen === 'settings') && (
@@ -277,27 +312,29 @@ function App() {
           <Preferences
             state={state}
             setup={setup}
-            syncStatus={syncStatus}
-            save={(settings) =>
+            save={(settings, stay) =>
               save(
                 store.mutate((x) => {
                   x.settings = settings
                 }),
+                stay ? 'settings' : 'home',
               )
             }
             restore={(backup) =>
               save(
-                store.mutate((x) =>
-                  Object.assign(x, backup, {
-                    persistence: x.persistence,
-                    settings: {
-                      ...backup.settings,
-                      scriptUrl: '',
-                      readKey: '',
-                      writeKey: '',
-                    },
-                  }),
-                ),
+                store.mutate((x) => {
+                  retireShare(x)
+                  Object.assign(x, backup, { persistence: x.persistence })
+                }),
+              )
+            }
+            clear={() =>
+              save(
+                store.mutate((x) => {
+                  retireShare(x)
+                  x.contractions = []
+                  x.events = []
+                }),
               )
             }
             updateReady={updateReady}
@@ -315,7 +352,7 @@ function App() {
             >
               <div class="pebble" />
               {!urgent && <small>Current timing pattern</small>}
-              <h2>{label}</h2>
+              <h2 aria-live="polite">{label}</h2>
               {urgent && verdict.phase === 'close' && (
                 <p>{phaseName[verdict.phase]}</p>
               )}
@@ -330,19 +367,39 @@ function App() {
               {verdict.phase === 'preterm' && (
                 <p>If labor may be starting, call labor and delivery now.</p>
               )}
-              {verdict.reasons.map((r) => (
-                <p>
-                  {eventLabels[r as LaborEvent['type']] ??
-                    (
-                      {
-                        sixStarts: 'Six or more starts within ten minutes.',
-                        longContraction:
-                          'A contraction lasted longer than two minutes.',
-                        preterm: 'Regular contractions before 37 weeks.',
-                      } as Record<string, string>
-                    )[r]}
-                </p>
-              ))}
+              {verdict.reasons.map((r) => {
+                const logged = state.events
+                  .filter((e) => e.type === r)
+                  .sort((a, b) => b.at - a.at)[0]
+                return (
+                  <>
+                    <p>
+                      {eventLabels[r as LaborEvent['type']] ??
+                        (
+                          {
+                            sixStarts: 'Six or more starts within ten minutes.',
+                            longContraction:
+                              'A contraction lasted longer than two minutes.',
+                            preterm: 'Regular contractions before 37 weeks.',
+                          } as Record<string, string>
+                        )[r]}
+                    </p>
+                    {logged && (
+                      <button
+                        class="quiet"
+                        onClick={() => {
+                          setEvent(logged)
+                          // Back and delete return home, where the alert was.
+                          setReturnTo('home')
+                          show('event')
+                        }}
+                      >
+                        Logged by mistake? Edit or delete
+                      </button>
+                    )}
+                  </>
+                )
+              })}
               {!urgent && !state.contractions.length && (
                 <p>Tap Start when the next contraction begins.</p>
               )}
@@ -367,10 +424,17 @@ function App() {
                 <a class="primary" href={tel(s.emergencyNumber)}>
                   Call {s.emergencyNumber}
                 </a>
+              ) : hospitalFirst ? (
+                <div class="calls">
+                  <button class="primary" onClick={() => show('hospital')}>
+                    Call labor and delivery
+                  </button>
+                  {doulaButton}
+                </div>
               ) : (
                 (urgent || verdict.meets) &&
                 (s.setupComplete ? (
-                  <div class="calls">{doulaButton}</div>
+                  doulaButton && <div class="calls">{doulaButton}</div>
                 ) : (
                   callButtons
                 ))
@@ -409,8 +473,8 @@ function App() {
                   <button
                     onClick={() => {
                       setSelected(open)
-                      correct(true)
-                      go('edit')
+                      setReturnTo('home')
+                      show('edit')
                     }}
                   >
                     Edit end time
@@ -439,16 +503,25 @@ function App() {
                 now={now}
                 interval={s.rule.interval}
               />
-              {verdict.missed && <p>Missed one? Check the times in History.</p>}
+              {verdict.missed &&
+                (urgent || verdict.meets ? (
+                  <p>Missed one? Check the times in History.</p>
+                ) : (
+                  <p>
+                    Missed one? This may meet {ruleLabel}. Check the times in
+                    History.
+                  </p>
+                ))}
               {verdict.loggingGap && (
                 <p>Gap in logging. The log is incomplete for that time.</p>
               )}
-              {verdict.suggestDoula && (
+              {verdict.suggestDoula && hasDoula && (
                 <p>
-                  You've logged twelve hours. Consider calling {s.doulaName}.
+                  You've logged twelve hours. Consider calling{' '}
+                  {names.doula || 'your doula'}.
                 </p>
               )}
-              <button class="tip" onClick={() => go('tips')}>
+              <button class="tip" onClick={() => show('tips')}>
                 Do: {line.do}
               </button>
               <button
@@ -461,21 +534,23 @@ function App() {
               </button>
             </>
           )}
+          {homeNotice && <p role="status">{homeNotice}</p>}
           <nav>
-            <button onClick={() => go('chart')}>Chart</button>
-            <button onClick={() => go('share')}>Share</button>
-            <button onClick={() => go('calls')}>All contacts</button>
+            <button onClick={() => show('chart')}>Chart</button>
+            <button onClick={() => show('share')}>Share</button>
+            <button onClick={() => show('calls')}>All contacts</button>
             <button
               onClick={() => {
                 setEvent(undefined)
-                go('event')
+                setReturnTo('home')
+                show('event')
               }}
             >
               Log an event
             </button>
-            <button onClick={() => go('history')}>History</button>
-            <button onClick={() => go('tips')}>Partner tips</button>
-            <button onClick={() => go('settings')}>Settings</button>
+            <button onClick={() => show('history')}>History</button>
+            <button onClick={() => show('tips')}>Partner tips</button>
+            <button onClick={() => show('settings')}>Settings</button>
           </nav>
         </>
       )}
@@ -484,10 +559,8 @@ function App() {
           state={state}
           clock={clock}
           syncStatus={syncStatus}
-          connect={() => {
-            jumpToSharing.current = true
-            go('settings')
-          }}
+          sentAt={sentAt}
+          mutate={mutate}
         />
       )}
       {screen === 'chart' && <Hour data={snapshot(state, clock)} />}
@@ -505,7 +578,10 @@ function App() {
             class="primary"
             href={tel(screen === 'hospital' ? s.ldNumber : s.doulaNumber)}
           >
-            Call {screen === 'hospital' ? 'labor and delivery' : s.doulaName}
+            Call{' '}
+            {screen === 'hospital'
+              ? 'labor and delivery'
+              : names.doula || 'your doula'}
           </a>
           <article>
             {callScript(screen, s, verdict, state.events, { now: () => now })
@@ -553,12 +629,13 @@ function App() {
             clock={clock}
             edit={(c) => {
               setSelected(c)
-              correct(false)
-              go('edit')
+              setReturnTo('history')
+              show('edit')
             }}
             onEvent={(e) => {
               setEvent(e)
-              go('event')
+              setReturnTo('history')
+              show('event')
             }}
           />
         </>
@@ -569,10 +646,7 @@ function App() {
           <EditTime
             row={selected}
             save={(a, b) =>
-              save(
-                timer.edit(selected, a, b),
-                editingForgotten ? 'home' : 'history',
-              )
+              save(timer.edit(selected, a, b), returnTo)
             }
             remove={() => save(timer.remove(selected.id), 'history')}
           />
@@ -584,14 +658,34 @@ function App() {
           <EventForm
             event={event}
             clock={clock}
-            save={(e) =>
-              save(
+            save={async (e) => {
+              await save(
                 store.mutate((x) => {
                   const i = x.events.findIndex((v) => v.id === e.id)
                   if (i < 0) x.events.push(e)
                   else x.events[i] = e
                 }),
               )
+              // Sync sends the final update itself. This only says so once.
+              // Like wentToHospital, only an event at or after sharing started counts.
+              if (
+                !event &&
+                share &&
+                !share.ended &&
+                isHospitalEvent(e) &&
+                e.at >= share.started
+              )
+                setHomeNotice('Sharing will send a last update and stop.')
+            }}
+            remove={
+              event &&
+              (() =>
+                save(
+                  store.mutate((x) => {
+                    x.events = x.events.filter((v) => v.id !== event.id)
+                  }),
+                  returnTo,
+                ))
             }
           />
         </>

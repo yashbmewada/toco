@@ -62,13 +62,13 @@ test('a stale acknowledgment cannot discard a newer saved change',async({page})=
  await page.addScriptTag({content:script})
  const result=await page.evaluate(async()=>{
   const store=window.storeModule.createStore({now:()=>123})
-  await store.mutate(s=>{s.settings.scriptUrl='https://script.google.com/macros/s/test/exec'})
+  await store.mutate(s=>{s.share={id:'a'.repeat(22),token:'b'.repeat(43),key:'c'.repeat(43),started:1}})
   const first=await store.pending()
   await store.mutate(s=>{s.settings.firstName='Anika'})
   await store.ack(first!.revision)
   const next=await window.storeModule.createStore().pending()
   await store.ack(next!.revision)
-  return [next?.state.settings.firstName,!!await store.pending()]
+  return [next?.state.settings.firstName,(await store.pending())?.due]
  })
  expect(result).toEqual(['Anika',false])
 })

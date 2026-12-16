@@ -1,8 +1,9 @@
-import scriptUrl from '../../apps-script/Code.gs?url'
-import { scriptAddress } from '../sync'
 import { useRef, useState } from 'preact/hooks'
 import { type AppState, type Settings, chartSpacing } from '../model'
 import { exportCsv, importCsv } from '../csv'
+
+const count = (n: number, noun: string) =>
+  n + ' ' + noun + (n === 1 ? '' : 's')
 
 export const standalone = () =>
   matchMedia('(display-mode: standalone)').matches ||
@@ -13,15 +14,15 @@ export function Preferences({
   setup,
   save,
   restore,
-  syncStatus,
+  clear,
   updateReady,
   update,
 }: {
   state: AppState
   setup: boolean
-  save: (s: Settings) => Promise<void>
+  save: (s: Settings, stay?: boolean) => Promise<void>
   restore: (s: AppState) => Promise<void>
-  syncStatus: string
+  clear: () => Promise<void>
   updateReady: boolean
   update: () => void
 }) {
@@ -35,6 +36,7 @@ export function Preferences({
   const [error, setError] = useState('')
   const fileRequest = useRef(0)
   const [backup, setBackup] = useState<AppState | null>(null)
+  const [clearing, ask] = useState(false)
   const field = (
     key:
       | 'firstName'
@@ -46,11 +48,12 @@ export function Preferences({
       | 'emergencyNumber',
     label: string,
     type: 'text' | 'tel' | 'date' = 'text',
+    required = true,
   ) => (
     <label>
       {label}
       <input
-        required
+        required={required}
         list={undefined}
         type={type}
         pattern={
@@ -86,7 +89,7 @@ export function Preferences({
       /iPhone|iPad|iPod/.test(navigator.userAgent) && !standalone()
     return (
       <section class="setup">
-        <small>Step 1 of 4</small>
+        <small>Step 1 of 3</small>
         <div class="pebble" />
         <h2>Welcome. This keeps time with you tonight.</h2>
         <p>
@@ -114,12 +117,9 @@ export function Preferences({
     <form
       onSubmit={async (e) => {
         e.preventDefault()
-        if (setup && step < 4) {
+        if (setup && step < 3) {
           advance(step + 1)
           window.scrollTo(0, 0)
-        } else if (s.writeKey && !scriptAddress(s.scriptUrl)) {
-          setError('Paste the deployed Apps Script URL ending in /exec.')
-          return
         } else
           try {
             await save({ ...s, setupComplete: true })
@@ -128,7 +128,7 @@ export function Preferences({
           }
       }}
     >
-      {setup && <small>Step {step} of 4</small>}
+      {setup && <small>Step {step} of 3</small>}
       {(!setup || step === 2) && (
         <fieldset>
           <legend>A little about this pregnancy.</legend>
@@ -230,10 +230,11 @@ export function Preferences({
       {(!setup || step === 3) && (
         <fieldset>
           <legend>Who you'll call when it's time.</legend>
-          {field('partnerName', 'Your first name')}
+          {field('partnerName', 'Your first name', 'text', false)}
           {field('ldNumber', 'Labor and delivery number', 'tel')}
-          {field('doulaName', "Doula's first name")}
-          {field('doulaNumber', "Doula's number", 'tel')}
+          {field('doulaName', "Doula's first name", 'text', false)}
+          {field('doulaNumber', "Doula's number", 'tel', false)}
+          <small>Your name and a doula are optional. Leave them blank if you like.</small>
           {!setup && (
             <label>
               <input
@@ -247,106 +248,22 @@ export function Preferences({
           {!setup && field('emergencyNumber', 'Emergency number', 'tel')}
         </fieldset>
       )}
-      {(!setup || step === 4) && (
-        <fieldset id="live-sharing" tabIndex={-1}>
-          <legend>Live sharing</legend>
-          {!s.writeKey ? (
-            <>
-              <p>
-                Live sharing is off. Your log stays on this device unless you
-                share a copy.
-              </p>
-              <p>
-                Connect your own Google Sheet to let {s.doulaName} read your
-                timing, first name, due date, events and notes. The link checks
-                for changes every 5 seconds.
-              </p>
-              <button
-                type="button"
-                onClick={() =>
-                  set({
-                    ...s,
-                    readKey: 'r-' + crypto.randomUUID(),
-                    writeKey: 'w-' + crypto.randomUUID(),
-                  })
-                }
-              >
-                Set up live sharing
-              </button>
-            </>
-          ) : (
-            <>
-              {state.settings.scriptUrl && (
-                <p role="status">{syncStatus || 'Live sharing enabled.'}</p>
-              )}
-              <ol>
-                <li>
-                  Make a private Google Sheet. Open Extensions, then Apps
-                  Script.
-                </li>
-                <li>
-                  Paste the{' '}
-                  <a href={scriptUrl} download="Code.gs.txt">
-                    Toco script
-                  </a>
-                  , save and run setup.
-                </li>
-                <li>
-                  In Project Settings, add these Script Properties. Keep the
-                  write key private.
-                </li>
-              </ol>
-              <label>
-                READ_KEY
-                <input
-                  readOnly
-                  onFocus={(e) => e.currentTarget.select()}
-                  value={s.readKey}
-                />
-              </label>
-              <label>
-                WRITE_KEY
-                <input
-                  readOnly
-                  onFocus={(e) => e.currentTarget.select()}
-                  value={s.writeKey}
-                />
-              </label>
-              <p>
-                Deploy as a web app. Execute as yourself and allow Anyone. Paste
-                the deployment URL below to sync the whole log.
-              </p>
-              <label>
-                Apps Script URL
-                <input
-                  type="url"
-                  required
-                  value={s.scriptUrl}
-                  onInput={(e) =>
-                    set({ ...s, scriptUrl: e.currentTarget.value.trim() })
-                  }
-                />
-              </label>
-              <button
-                type="button"
-                onClick={() => {
-                  set({ ...s, scriptUrl: '', readKey: '', writeKey: '' })
-                  setError('')
-                }}
-              >
-                {setup ? 'Skip live sharing' : 'Disconnect on save'}
-              </button>
-            </>
-          )}
-        </fieldset>
-      )}
       <button class="primary">
-        {setup ? (step < 4 ? 'Next' : 'Finish setup') : 'Save settings'}
+        {setup ? (step < 3 ? 'Next' : 'Finish setup') : 'Save settings'}
       </button>
       {!setup && (
         <article>
           <h3>Storage and updates</h3>
-          <p>Persistent storage: {state.persistence}.</p>
+          {state.persistence === 'granted' ? (
+            <p>Saved on this phone.</p>
+          ) : (
+            (state.persistence === 'denied' ||
+              state.persistence === 'unavailable') && (
+              <p>
+                This browser may clear the log. Save a CSV copy now and then.
+              </p>
+            )
+          )}
           <button type="button" onClick={download}>
             Save a CSV copy
           </button>
@@ -373,9 +290,10 @@ export function Preferences({
           {backup && (
             <div>
               <p>
-                Import disconnects live sharing. Replace this phone's log with{' '}
-                {backup.contractions.length} contractions and{' '}
-                {backup.events.length} events?
+                Importing replaces this log
+                {state.share ? ' and stops the current link' : ''}. Replace this
+                phone's log with {count(backup.contractions.length, 'contraction')}{' '}
+                and {count(backup.events.length, 'event')}?
               </p>
               <button
                 type="button"
@@ -389,6 +307,34 @@ export function Preferences({
                 Cancel import
               </button>
             </div>
+          )}
+          {clearing ? (
+            <div>
+              <p>
+                Clear {count(state.contractions.length, 'contraction')} and{' '}
+                {count(state.events.length, 'event')} from this phone? Save a CSV
+                copy first if you want to keep them.
+              </p>
+              <button type="button" onClick={download}>
+                Save CSV
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  ask(false)
+                  clear().catch((e) => setError(String(e)))
+                }}
+              >
+                Clear the log
+              </button>
+              <button type="button" onClick={() => ask(false)}>
+                Keep the log
+              </button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => ask(true)}>
+              Start a new labor
+            </button>
           )}
           {updateReady && (
             <>

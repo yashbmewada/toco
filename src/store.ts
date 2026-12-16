@@ -1,6 +1,7 @@
 import { createStore as openDatabase, get, update } from 'idb-keyval'
-import type { Outbox } from './sync'
+import type { Outbox } from './share/send'
 import {
+  cleanSettings,
   systemClock,
   type Clock,
   initialState,
@@ -16,11 +17,27 @@ export interface TocoStore extends Outbox {
 
 const key = 'toco-state'
 const mirrorKey = 'toco-open'
-interface Saved {
+export interface Saved {
   version: 1
   state: AppState
   revision?: number
+  /** True while the relay is behind this revision or retired rooms wait for a delete. */
   dirty?: boolean
+  /** The newest revision the relay confirmed. */
+  sent?: number
+}
+
+/** Sharing is on and has not ended at the hospital, or retired rooms wait for a delete. */
+export function needsSync(state: AppState) {
+  return Boolean((state.share && !state.share.ended) || state.retired?.length)
+}
+
+/** Moves the live room to the delete queue. Sync sends the DELETE. */
+export function retireShare(state: AppState) {
+  if (!state.share) return
+  const { id, token } = state.share
+  state.retired = [...(state.retired ?? []), { id, token }]
+  delete state.share
 }
 
 function restore(): AppState {
@@ -50,9 +67,11 @@ function restore(): AppState {
   return state
 }
 
-function unpack(saved: Saved): AppState {
+export function unpack(saved: Saved): AppState {
   if (saved.version !== 1)
     throw new Error('This history needs a newer version of Toco.')
+  // Logs saved before family sharing kept settings for the retired sharing method. Drop them.
+  saved.state.settings = cleanSettings(saved.state.settings)
   return saved.state
 }
 
@@ -71,7 +90,8 @@ export function createStore(clock: Clock = systemClock): TocoStore {
           version: 1,
           state: result,
           revision,
-          dirty: Boolean(result.settings.scriptUrl),
+          dirty: needsSync(result),
+          sent: saved?.sent,
         }
       },
       database,
@@ -83,22 +103,31 @@ export function createStore(clock: Clock = systemClock): TocoStore {
     } catch {
       /* IndexedDB committed even if localStorage is disabled. */
     }
-    window.dispatchEvent(new Event('toco-change'))
+    window.dispatchEvent(new CustomEvent('toco-change', { detail: result }))
     return result
   }
   return {
     mutate,
     async pending() {
       const saved = await get<Saved>(key, database)
-      if (saved?.dirty && saved.revision)
-        return { state: unpack(saved), revision: saved.revision }
+      if (!saved) return
+      const revision = saved.revision ?? 0
+      return {
+        state: unpack(saved),
+        revision,
+        due: Boolean(saved.dirty && revision),
+        sent: saved.sent === revision,
+      }
     },
     async ack(revision) {
       await update<Saved>(
         key,
         (saved) => {
           if (!saved) throw Error('Missing log')
-          if (saved.revision === revision) saved.dirty = false
+          if (saved.revision === revision) {
+            saved.sent = revision
+            saved.dirty = Boolean(saved.state.retired?.length)
+          }
           return saved
         },
         database,

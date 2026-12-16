@@ -116,7 +116,7 @@ export function reportText(data: Snapshot, link: string) {
       (g) => 'No taps from ' + time(g.start) + ' to ' + time(g.end) + '.',
     ),
     'Times are from taps.',
-    'Doula view: ' + link,
+    'See the log: ' + link,
   ].join('\n')
 }
 function text(x: number, y: number, str: string, size = 30, weight = 400) {

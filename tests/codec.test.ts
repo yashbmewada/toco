@@ -7,7 +7,7 @@ it.each([0, 1, 300])(
   'shares %i rows with events and no credentials',
   async (n) => {
     const s = initialState()
-    s.settings.writeKey = 'secret'
+    s.share = { id: 'secret-id', token: 'secret-token', key: 'secret-key', started: 0 }
     let start = base,
       seed = 11
     const random = () => (seed = (seed * 16807) % 2147483647)

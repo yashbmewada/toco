@@ -17,10 +17,12 @@ export function EventForm({
   event,
   clock,
   save,
+  remove,
 }: {
   event?: LaborEvent
   clock: Clock
   save: (e: LaborEvent) => Promise<void>
+  remove?: () => Promise<void>
 }) {
   const [draft, set] = useState<LaborEvent>(
     () =>
@@ -31,7 +33,8 @@ export function EventForm({
         at: clock.now(),
       },
   )
-  const [error, setError] = useState('')
+  const [error, setError] = useState(''),
+    [confirm, ask] = useState(false)
   return (
     <form
       onSubmit={async (e) => {
@@ -115,6 +118,16 @@ export function EventForm({
         />
       </label>
       <button class="primary">Save event</button>
+      {remove && (
+        <button
+          type="button"
+          onClick={() =>
+            confirm ? remove().catch((e) => setError(String(e))) : ask(true)
+          }
+        >
+          {confirm ? 'Confirm delete' : 'Delete event'}
+        </button>
+      )}
       {error && <p role="alert">{error}</p>}
     </form>
   )

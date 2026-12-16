@@ -20,15 +20,19 @@ The automated WebKit project emulates an iPhone. Mark these checks complete only
 
 ## Stage 2 iPhone and second-phone rehearsal
 
-Use a practice Sheet and invented contacts. Follow [the Google Sheet guide](live-sharing-setup.md). Record device and browser versions, commit, timestamps and any failed step.
+Use invented contacts and a practice log on a build with the relay URL. Record device and browser versions, commit, timestamps and any failed step. See [family sharing](live-sharing-setup.md).
 
 | Action | Expected result |
 | --- | --- |
-| Skip live setup. Record a few contractions, an event and a note. Tap Chart. | The three rows cover one hour and the running contraction ends at the present time. Each box is one minute. Change bold lines to every 4, 5 and 6 minutes and confirm the call rule stays the same. |
-| Send a snapshot to a second phone and scan its QR code. | The same read-only times, event and pattern appear. Later taps leave the snapshot frozen. Check the folded trends and table. |
-| Enable live sharing in Settings and send a fresh live link. Time another contraction. | The second phone shows the new start and stop on subsequent 5-second refreshes. Check that the link contains only the read key and the log. |
-| Turn off connectivity on the timer phone, make edits, then reconnect. | Pending changes arrive on the second phone. Check that edits and retries leave a single row per ID, and deletions disappear. |
-| Disconnect the viewing phone with the page open, wait for a failed refresh, then reconnect. | The view gives a history timestamp and resumes live updates on a successful check. |
-| Share the portrait report over WhatsApp and Messages. Open it at full size. | Check the status, event times, last-hour numbers, rows and last ten entries. Verify the QR separately. Paste the copied report text if the messaging app drops it. |
+| Record a few contractions, an event and a note without sharing. Tap Chart. | The three rows cover one hour and the running contraction ends at the present time. Each box is one minute. Change bold lines to every 4, 5 and 6 minutes and confirm the call rule stays the same. |
+| On Share, tap "Let Maya follow", read the consent sentence and tap Share. Send the link to a second phone. | The second phone shows "Live. Updated ... ago." and the same times, event and pattern. The page has no edit or share controls. |
+| Time another contraction on the family phone. | The second phone shows the start and the stop within a few seconds. |
+| Turn off connectivity on the family phone, make edits, then reconnect. | Share says changes are saved and will send. After reconnecting the second phone shows the edits, with one row per contraction and deletions gone. |
+| Leave the family phone untouched and locked for 10 minutes. | The second phone says when it last heard from the family phone and prefixes the headline with "As of". |
+| Turn off connectivity on the second phone, then reconnect. | It says "You're offline. Showing the log as of ..." and returns to live updates. |
+| Check Follow link and Copy link, scan the QR code with a third phone, then tap More options → Stop sharing and confirm. | The QR opens the same follow page. After stopping, both viewers say the family stopped sharing and keep the last log. |
+| Share again and log "Left for hospital". | Home says sharing will send a last update. Viewers say "Left for the hospital at ..." and stop updating. |
+| Send a picture of tonight over WhatsApp and Messages. Open it at full size. | Check the status, event times, last-hour numbers, rows and last ten entries. Paste the copied report text if the messaging app drops it. |
+| Under "No signal? Send a snapshot", send a snapshot by SMS. | The snapshot opens without the relay and says who sent it and when. |
 | Try the breathing pacer and switch it off in Settings while timing. | The displayed counts follow the guidance. Elapsed time continues with the pacer disabled. |
-| Disconnect sharing and archive the practice deployment. | Further changes stop syncing. Previously shared snapshots can still be read. |
+| In Settings, tap Start a new labor, save the CSV, then clear. | The log is empty, contacts remain, and any shared link stops updating. |

@@ -1,92 +1,201 @@
 import { render } from 'preact'
-import { useState, useEffect } from 'preact/hooks'
+import { useState, useEffect, useMemo } from 'preact/hooks'
 import { decode, type Snapshot } from './codec'
 import { evaluate, phaseName } from './rules'
 import { Charts } from './ui/Charts'
 import { time } from './ui/History'
-import { eventText } from './guidance'
-import { readLive } from './sync'
-import { systemClock } from './model'
+import { displayNames, eventText } from './guidance'
+import { followRoom, type FollowStatus } from './share/follow'
+import { relayUrl } from './share/relay'
+import { parseViewerLink } from './share/room'
+import { isHospitalEvent, systemClock } from './model'
 import './style.css'
 
+const minute = 60_000
+const incomplete = 'This link is incomplete. Ask for a new link.'
+
+function ago(ms: number) {
+  const seconds = Math.max(0, Math.floor(ms / 1000))
+  return seconds < 60 ? seconds + ' s' : Math.floor(seconds / 60) + ' min'
+}
+
+/** When the family left: the first left-for-hospital event, else the first arrival or birth. */
+function hospitalTime(data: Snapshot) {
+  return [...data.events]
+    .filter(isHospitalEvent)
+    .sort(
+      (a, b) =>
+        Number(b.type === 'leftHospital') - Number(a.type === 'leftHospital') ||
+        a.at - b.at,
+    )[0]?.at
+}
+
+/** The line under the title: what the viewer is looking at and how fresh it is. */
+function statusLine({
+  data,
+  sent,
+  status,
+  online,
+  following,
+  error,
+  now,
+  leftAt,
+}: {
+  data?: Snapshot
+  sent?: number
+  status?: FollowStatus
+  online: boolean
+  following: boolean
+  error: string
+  now: number
+  leftAt?: number
+}): string {
+  const partner = data && displayNames(data.settings).partner
+  const phone = (partner ? partner + "'s" : "the family's") + ' phone'
+  if (!data) {
+    if (status === 'gone') return 'The family stopped sharing this log.'
+    if (status === 'unreadable')
+      return "This link can't open the log. Ask for a new link."
+    if (status === 'waiting')
+      return 'Waiting for the first update from ' + phone + '.'
+    if (status === 'offline' || !online)
+      return "You're offline. The log appears when you're back online."
+    return error && !following ? error : 'Opening the log…'
+  }
+  const asOf = sent ?? data.at
+  const age = now - asOf
+  if (!following)
+    return (
+      'Sent by ' +
+      (partner || 'the family') +
+      ' at ' +
+      time(data.at) +
+      '. Ask for a new one to see later contractions.'
+    )
+  if (status === 'stopped')
+    return 'Left for the hospital at ' + time(leftAt ?? asOf) + '.'
+  if (status === 'gone')
+    return (
+      (partner || 'The family') +
+      ' stopped sharing this log. Showing it as of ' +
+      time(asOf) +
+      '.'
+    )
+  if (status === 'offline' || !online)
+    return "You're offline. Showing the log as of " + time(asOf) + '.'
+  if (status === 'unreadable')
+    return (
+      "This link can't open the updates. Ask for a new link. Showing the log as of " +
+      time(asOf) +
+      '.'
+    )
+  if (status === 'waiting' && sent === undefined)
+    return 'Waiting for the first update from ' + phone + '.'
+  if (sent === undefined) return 'Checking for updates.'
+  if (age >= 7 * minute)
+    return (
+      'Last heard from ' +
+      phone +
+      ' ' +
+      Math.floor(age / minute) +
+      ' min ago. The log may be behind.'
+    )
+  return 'Live. Updated ' + ago(age) + ' ago.'
+}
+
 function View() {
+  const [link] = useState(() => parseViewerLink(location.hash))
+  const following = Boolean(link.room && relayUrl)
   const [data, setData] = useState<Snapshot>()
+  /** The phone's clock when it sent the newest box. */
+  const [sent, setSent] = useState<number>()
+  const [status, setStatus] = useState<FollowStatus>()
   const [error, setError] = useState('')
-  const [params] = useState(() => new URLSearchParams(location.hash.slice(1)))
-  const live = Boolean(params.get('s') && params.get('k'))
-  const [checked, setChecked] = useState<number | 'failed'>()
   const [now, setNow] = useState(systemClock.now())
+  const [online, setOnline] = useState(navigator.onLine)
   useEffect(() => {
-    const url = params.get('s'),
-      key = params.get('k')
-    let active = true,
-      busy = false
-    async function poll() {
-      if (!active || busy || document.hidden || !url || !key) return
-      busy = true
-      try {
-        const next = await readLive(url, key)
-        if (active) {
-          setData((old) => (old && old.at > next.at ? old : next))
-          setChecked(systemClock.now())
-        }
-      } catch {
-        if (active) setChecked('failed')
-      } finally {
-        busy = false
-      }
-    }
-    decode(params.get('d') || '')
-      .then((saved) =>
-        setData((old) => (old && old.at > saved.at ? old : saved)),
-      )
-      .catch(() => setError('This link is incomplete. Ask for a new link.'))
-      .finally(poll)
-    if (!url || !key) return
-    const timer = setInterval(poll, 5000)
-    const ticker = setInterval(() => setNow(systemClock.now()), 1000)
-    const visible = () => {
-      if (!document.hidden) void poll()
-    }
-    document.addEventListener('visibilitychange', visible)
-    return () => {
-      active = false
-      clearInterval(timer)
+    const keep = (next: Snapshot) =>
+      setData((old) => (old && old.at > next.at ? old : next))
+    if (link.d)
+      decode(link.d)
+        .then(keep)
+        .catch(() => setError(incomplete))
+    else if (!following) setError(incomplete)
+    // Live ages count seconds. A snapshot only needs the minute. Nothing ticks while hidden.
+    let ticker: ReturnType<typeof setInterval> | undefined
+    const tick = () => {
       clearInterval(ticker)
-      document.removeEventListener('visibilitychange', visible)
+      if (document.hidden) return
+      setNow(systemClock.now())
+      ticker = setInterval(
+        () => setNow(systemClock.now()),
+        following ? 1000 : minute,
+      )
+    }
+    tick()
+    document.addEventListener('visibilitychange', tick)
+    const network = () => setOnline(navigator.onLine)
+    window.addEventListener('online', network)
+    window.addEventListener('offline', network)
+    const stop = link.room
+      ? followRoom(
+          link.room.id,
+          link.room.key,
+          (opened) => {
+            keep(opened.snapshot)
+            setSent(opened.sent)
+          },
+          setStatus,
+        )
+      : () => {}
+    return () => {
+      stop()
+      clearInterval(ticker)
+      document.removeEventListener('visibilitychange', tick)
+      window.removeEventListener('online', network)
+      window.removeEventListener('offline', network)
     }
   }, [])
-  if (!data) return <p>{error || 'Opening the log…'}</p>
-  const v = evaluate(data.contractions, data.events, data.settings, {
-    now: () => data.at,
+  const firstName = data?.settings.firstName
+  useEffect(() => {
+    if (firstName) document.title = 'Toco: following ' + firstName
+  }, [firstName])
+  const v = useMemo(
+    () =>
+      data &&
+      evaluate(data.contractions, data.events, data.settings, {
+        now: () => data.at,
+      }),
+    [data],
+  )
+  const leftAt = useMemo(() => data && hospitalTime(data), [data])
+  const line = statusLine({
+    data,
+    sent,
+    status,
+    online,
+    following,
+    error,
+    now,
+    leftAt,
   })
-  const { rule, firstName } = data.settings
+  if (!data || !v)
+    return (
+      <div class="shell">
+        <header>
+          <h1>Toco</h1>
+        </header>
+        <p role="status">{line}</p>
+      </div>
+    )
+  const asOf = sent ?? data.at
+  const prefix = now - asOf >= 10 * minute ? 'As of ' + time(asOf) + ': ' : ''
+  const { rule } = data.settings
   return (
     <div class="shell">
       <header>
         <h1>Toco</h1>
-        <small>
-          {typeof checked === 'number' ? (
-            <>
-              Live, Sheet checked{' '}
-              {Math.max(0, Math.floor((now - checked) / 1000))} s ago
-              <br />
-              Log as of {new Date(data.at).toLocaleDateString()} at{' '}
-              {time(data.at)}
-            </>
-          ) : (
-            <>
-              {checked === 'failed'
-                ? 'Could not reach the Sheet. Retrying every 5 seconds.'
-                : live
-                  ? 'Checking for updates…'
-                  : 'Snapshot only'}
-              <br />
-              Showing the history as of {time(data.at)} on{' '}
-              {new Date(data.at).toLocaleDateString()}
-            </>
-          )}
-        </small>
+        <small>{line}</small>
       </header>
       <section
         class={
@@ -95,6 +204,7 @@ function View() {
       >
         <p>{firstName}'s contractions</p>
         <h2>
+          {prefix}
           {v.action === 'emergency'
             ? 'Call emergency services now'
             : v.action === 'call'
