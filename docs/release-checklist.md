@@ -26,6 +26,7 @@ Use invented contacts and a practice log on a build with the relay URL. Record d
 | --- | --- |
 | Record a few contractions, an event and a note without sharing. Tap Chart. | The three rows cover one hour and the running contraction ends at the present time. Each box is one minute. Change bold lines to every 4, 5 and 6 minutes and confirm the call rule stays the same. |
 | On Share, tap "Let Maya follow", read the consent sentence and tap Share. Send the link to a second phone. | The second phone shows "Live. Updated ... ago." and the same times, event and pattern. The page has no edit or share controls. |
+| Open the same follow link in Safari on a phone that has opened Toco before. | It shows "Live. Updated ... ago.", not a snapshot. |
 | Time another contraction on the family phone. | The second phone shows the start and the stop within a few seconds. |
 | Turn off connectivity on the family phone, make edits, then reconnect. | Share says changes are saved and will send. After reconnecting the second phone shows the edits, with one row per contraction and deletions gone. |
 | Leave the family phone untouched and locked for 10 minutes. | The second phone says when it last heard from the family phone and prefixes the headline with "As of". |

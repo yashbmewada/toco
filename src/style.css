@@ -215,6 +215,9 @@ fieldset {
   border: 0;
   margin: 0;
 }
+legend {
+  padding: 0;
+}
 label {
   display: block;
   font-weight: 600;
@@ -232,9 +235,44 @@ textarea {
   padding: 0.55rem 0.7rem;
   margin: 0.4rem 0 0;
 }
+/* iOS draws dropdowns and date fields as short native pills. Match the text fields. */
+select,
+input[type='date'],
+input[type='datetime-local'] {
+  display: block;
+  text-align: left;
+}
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 2.2rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2360795b' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.9rem center;
+}
+input[type='date'],
+input[type='datetime-local'] {
+  line-height: 1.75;
+}
+::-webkit-date-and-time-value {
+  text-align: left;
+}
 input[type='checkbox'] {
   width: 1.2rem;
   min-height: 1.2rem;
+}
+/* Secondary buttons stack at full width, so a row of them never runs together. */
+:where(.shell) button:where(:not(.primary, .quiet, .tip)) {
+  display: block;
+  width: 100%;
+  margin: 0.6rem 0;
+}
+header button,
+nav button,
+.calls button,
+article .row button {
+  width: auto;
+  margin: 0;
 }
 table {
   width: 100%;
@@ -338,8 +376,17 @@ caption {
 article small {
   margin-bottom: 0.4rem;
 }
-article b + span {
-  margin-left: 1rem;
+article .row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 0.25rem;
+}
+article .row b {
+  white-space: nowrap;
+}
+article .row button {
+  margin-left: auto;
 }
 
 .timer-header {

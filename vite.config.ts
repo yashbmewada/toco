@@ -66,6 +66,16 @@ export default defineConfig(({ mode }) => ({
         navigateFallbackDenylist: [/view\.html$/, /seed\.html$/],
         cacheId: 'toco-app',
         globPatterns: ['**/*.{js,css,html,webmanifest,ttf,png,txt}'],
+        // The follow page holds no state, so it loads fresh whenever the network
+        // answers. A precached copy would stay old until the family app's Update.
+        globIgnores: ['**/view.html'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.endsWith('/view.html'),
+            handler: 'NetworkFirst',
+            options: { cacheName: 'toco-view', networkTimeoutSeconds: 4 },
+          },
+        ],
       },
     }),
   ],

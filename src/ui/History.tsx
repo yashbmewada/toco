@@ -9,9 +9,10 @@ export function elapsed(ms: number) {
 }
 export const time = (ms: number) =>
   new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+/** Local time to the second, so iOS shows no milliseconds field. */
 function inputTime(ms: number) {
   const d = new Date(ms)
-  return new Date(ms - d.getTimezoneOffset() * 60000).toISOString().slice(0, -1)
+  return new Date(ms - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19)
 }
 export function EventForm({
   event,
@@ -70,7 +71,7 @@ export function EventForm({
         <input
           required
           type="datetime-local"
-          step="any"
+          step="1"
           value={Number.isFinite(draft.at) ? inputTime(draft.at) : ''}
           onChange={(e) =>
             set({ ...draft, at: new Date(e.currentTarget.value).getTime() })
@@ -150,10 +151,12 @@ export function EditTime({
       onSubmit={async (e) => {
         e.preventDefault()
         try {
-          await save(
-            new Date(start).getTime(),
-            end ? new Date(end).getTime() : null,
-          )
+          // An untouched field keeps the tapped time, milliseconds included.
+          const read = (value: string, was: number | null) =>
+            was !== null && value === inputTime(was)
+              ? was
+              : new Date(value).getTime()
+          await save(read(start, row.start), end ? read(end, row.end) : null)
         } catch (err) {
           setError(String(err))
         }
@@ -164,7 +167,7 @@ export function EditTime({
         <input
           type="datetime-local"
           required
-          step="any"
+          step="1"
           value={start}
           onInput={(e) => setStart(e.currentTarget.value)}
         />
@@ -174,7 +177,7 @@ export function EditTime({
         <input
           type="datetime-local"
           required={row.end !== null}
-          step="any"
+          step="1"
           value={end}
           onInput={(e) => setEnd(e.currentTarget.value)}
         />
@@ -223,9 +226,11 @@ export function History({
       id: c.id,
       body: (
         <>
-          <b>{time(c.start)}</b>{' '}
-          <span>{c.end === null ? 'Running' : elapsed(c.end - c.start)}</span>
-          <button onClick={() => edit(c)}>Edit contraction</button>
+          <div class="row">
+            <b>{time(c.start)}</b>
+            <span>{c.end === null ? 'Running' : elapsed(c.end - c.start)}</span>
+            <button onClick={() => edit(c)}>Edit contraction</button>
+          </div>
         </>
       ),
     })),
@@ -268,7 +273,11 @@ export function Recent({
     <table>
       <caption>
         Last {Math.min(4, rows.length)}{' '}
-        {rows.length === 1 ? 'contraction' : 'contractions'}, newest first
+        {rows.length === 1 ? 'contraction' : 'contractions'}, newest first.
+        {rows.length > 1 &&
+          ' The line on each gap bar marks ' +
+            interval +
+            (interval === 1 ? ' minute.' : ' minutes.')}
       </caption>
       <thead>
         <tr>

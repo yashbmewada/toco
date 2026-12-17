@@ -64,4 +64,6 @@ The line at the top of the page says how fresh the log is:
 - "Left for the hospital at 4:10 am." Dev logged leaving, arriving or the birth, and sharing ended.
 - "Dev stopped sharing this log. Showing it as of 3:41 am." Dev tapped Stop sharing.
 
+The table under the chart lists the last four contractions, newest first. Each gap has a bar, and the line on the bar marks the "minutes apart" part of the family's rule, 4 minutes for 4-1-1. A fill that stops left of the line is a gap shorter than the rule. The whole bar spans two and a half times the rule's gap, so for 4-1-1 any gap of 10 minutes or more fills it. The bars show spacing only. The status card checks length and how long the pattern has held.
+
 When a warning is showing on Dev's phone, the call to labor and delivery comes first. If a warning came from an event logged by mistake, Dev can tap "Logged by mistake? Edit or delete" to fix it.
